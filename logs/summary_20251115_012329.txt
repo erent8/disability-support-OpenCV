@@ -1,0 +1,18 @@
+
+📊 DETECTION SESSION SUMMARY
+==================================================
+Session ID: 20251115_012329
+Duration: 1:35 (mm:ss)
+Total Frames: 1230
+Total Detections: 259
+Total Alerts: 41
+Unique Objects: 3
+Objects Detected: bicycle, car, person
+Avg Detections/Frame: 0.21
+
+📁 Log Files:
+- Detections: detections_20251115_012329.csv
+- Alerts: alerts_20251115_012329.csv  
+- Session: session_20251115_012329.csv
+==================================================
+        

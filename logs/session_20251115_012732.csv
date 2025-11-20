@@ -1,0 +1,3 @@
+timestamp,session_id,event_type,data
+2025-11-15T01:27:32.966672,20251115_012732,session_start,"{'session_id': '20251115_012732', 'start_time': '2025-11-15T01:27:32.966672', 'config': {'camera_width': 640, 'camera_height': 480, 'confidence_threshold': 0.5}}"
+2025-11-15T01:33:25.479630,20251115_012732,session_end,"{'session_id': '20251115_012732', 'duration_seconds': 352.5129587650299, 'duration_formatted': '5:52', 'total_detections': 771, 'total_alerts': 103, 'frame_count': 4530, 'unique_objects': 5, 'objects_list': ['person', 'traffic_light', 'tv', 'bicycle', 'car'], 'avg_detections_per_frame': 0.17019867549668874}"

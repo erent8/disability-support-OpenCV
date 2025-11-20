@@ -43,6 +43,7 @@ class Config:
         self.ALERT_INTERVAL = 10.0          # Uyarı aralığı (saniye)
         self.DIRECTION_ALERT_INTERVAL = 10.0  # Yön uyarısı aralığı (saniye)
         self.GENERAL_ANNOUNCE_INTERVAL = 10.0  # Genel duyuru aralığı (saniye)
+        self.NAV_SUMMARY_INTERVAL = 8.0     # Navigasyon özet aralığı (saniye)
         self.MAX_ALERT_QUEUE_SIZE = 10      # Maksimum uyarı kuyruğu boyutu
         
         # === NAVİGASYON AYARLARI ===
@@ -98,6 +99,9 @@ class Config:
         self.CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", 
                                                    self.CONFIDENCE_THRESHOLD))
         
+        # TTS / dil ayarları
+        self.TTS_LANGUAGE = os.getenv("TTS_LANGUAGE", self.TTS_LANGUAGE)
+        
         # Debug modu
         self.DEBUG_MODE = os.getenv("DEBUG_MODE", "false").lower() == "true"
         self.SHOW_DISPLAY = os.getenv("SHOW_DISPLAY", "true").lower() == "true"
@@ -141,9 +145,11 @@ class Config:
         return {
             'rate': self.TTS_RATE,
             'volume': self.TTS_VOLUME,
+            'language': self.TTS_LANGUAGE,
             'alert_interval': self.ALERT_INTERVAL,
             'direction_interval': self.DIRECTION_ALERT_INTERVAL,
-            'general_interval': self.GENERAL_ANNOUNCE_INTERVAL
+            'general_interval': self.GENERAL_ANNOUNCE_INTERVAL,
+            'nav_summary_interval': self.NAV_SUMMARY_INTERVAL
         }
     
     def get_navigation_config(self) -> dict:
@@ -197,20 +203,28 @@ class Config:
         
         print(f"🎯 Algılama ayarları güncellendi: conf={self.CONFIDENCE_THRESHOLD}, iou={self.IOU_THRESHOLD}")
     
-    def update_tts_settings(self, rate: int = None, volume: float = None):
+    def update_tts_settings(self, rate: int = None, volume: float = None,
+                           language: str = None):
         """
         TTS ayarlarını güncelle
         
         Args:
             rate: Yeni konuşma hızı
             volume: Yeni ses seviyesi
+            language: Yeni dil ('tr' veya 'en')
         """
         if rate:
             self.TTS_RATE = rate
         if volume:
             self.TTS_VOLUME = max(0.0, min(1.0, volume))
+        if language:
+            language = language.lower()
+            if language in ['tr', 'en']:
+                self.TTS_LANGUAGE = language
+            else:
+                print("⚠️ Geçersiz TTS dili, 'tr' veya 'en' kullanın.")
         
-        print(f"🔊 TTS ayarları güncellendi: rate={self.TTS_RATE}, volume={self.TTS_VOLUME}")
+        print(f"🔊 TTS ayarları güncellendi: rate={self.TTS_RATE}, volume={self.TTS_VOLUME}, language={self.TTS_LANGUAGE}")
     
     def set_performance_mode(self, mode: str):
         """

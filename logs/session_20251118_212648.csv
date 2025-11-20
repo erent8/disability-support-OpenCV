@@ -1,0 +1,3 @@
+timestamp,session_id,event_type,data
+2025-11-18T21:26:48.814668,20251118_212648,session_start,"{'session_id': '20251118_212648', 'start_time': '2025-11-18T21:26:48.814668', 'config': {'camera_width': 640, 'camera_height': 480, 'confidence_threshold': 0.5}}"
+2025-11-18T21:29:47.723996,20251118_212648,session_end,"{'session_id': '20251118_212648', 'duration_seconds': 178.91067385673523, 'duration_formatted': '2:58', 'total_detections': 551, 'total_alerts': 89, 'frame_count': 2640, 'unique_objects': 3, 'objects_list': ['horse', 'car', 'person'], 'avg_detections_per_frame': 0.2087121212121212}"

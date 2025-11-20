@@ -1,0 +1,18 @@
+
+📊 DETECTION SESSION SUMMARY
+==================================================
+Session ID: 20251118_212648
+Duration: 2:58 (mm:ss)
+Total Frames: 2640
+Total Detections: 551
+Total Alerts: 89
+Unique Objects: 3
+Objects Detected: horse, car, person
+Avg Detections/Frame: 0.21
+
+📁 Log Files:
+- Detections: detections_20251118_212648.csv
+- Alerts: alerts_20251118_212648.csv  
+- Session: session_20251118_212648.csv
+==================================================
+        
