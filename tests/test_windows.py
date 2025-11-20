@@ -44,6 +44,7 @@ class WindowsTestSystem:
         
         self.cap = None
         self.running = False
+        self.last_nav_info = None
         
         # Konfigürasyon
         if MODULES_AVAILABLE:
@@ -272,6 +273,7 @@ class WindowsTestSystem:
         print("  's' - Toggle sound on/off")
         print("  't' - Test voice")
         print("  'l' - Switch language (Turkish/English)")
+        print("  'e' - Speak instant environment summary")
         print("  'd' - Toggle debug mode")
         print("🔊 Continuous voice alerts enabled - objects will alert every few seconds while visible")
         
@@ -449,6 +451,7 @@ class WindowsTestSystem:
                         # Navigasyon analizi
                         if nav_guide:
                             nav_info = nav_guide.analyze_regions(detections, frame.shape)
+                            self.last_nav_info = nav_info
                             
                             # Navigasyon bilgilerini ekranda göster
                             direction = nav_info.get('recommended_direction', 'forward')
@@ -542,6 +545,14 @@ class WindowsTestSystem:
                     # Switch language
                     threading.Thread(
                         target=voice_alert.switch_language,
+                        daemon=True
+                    ).start()
+                elif key == ord('e') and voice_alert:
+                    # Instant environment + navigation summary on demand
+                    nav_info = getattr(self, 'last_nav_info', None)
+                    threading.Thread(
+                        target=voice_alert.speak_environment_summary,
+                        args=(detections, nav_info),
                         daemon=True
                     ).start()
                 

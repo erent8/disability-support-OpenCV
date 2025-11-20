@@ -49,6 +49,7 @@ class VoiceAlert:
         # Dual language voice messages (English & Turkish)
         self.language = config.TTS_LANGUAGE if hasattr(config, 'TTS_LANGUAGE') else 'en'
         
+        # Mesaj şablonları (çok dilli)
         self.messages = {
             'en': {
                 # People and animals
@@ -178,6 +179,97 @@ class VoiceAlert:
         
         self.initialize_tts()
         self.start_worker_thread()
+
+        # Sınıf isimleri için daha doğal okunabilir adlar (özellikle Türkçe)
+        self.class_names_tr = {
+            'person': 'insan',
+            'cat': 'kedi',
+            'dog': 'köpek',
+            'horse': 'at',
+            'sheep': 'koyun',
+            'cow': 'inek',
+            'elephant': 'fil',
+            'bear': 'ayı',
+            'zebra': 'zebra',
+            'giraffe': 'zürafa',
+            'bicycle': 'bisiklet',
+            'car': 'araba',
+            'motorcycle': 'motosiklet',
+            'airplane': 'uçak',
+            'bus': 'otobüs',
+            'train': 'tren',
+            'truck': 'kamyon',
+            'boat': 'tekne',
+            'traffic_light': 'trafik ışığı',
+            'fire_hydrant': 'yangın musluğu',
+            'stop_sign': 'dur işareti',
+            'parking_meter': 'parkometre',
+            'bench': 'bank',
+            'chair': 'sandalye',
+            'couch': 'koltuk',
+            'potted_plant': 'saksı',
+            'bed': 'yatak',
+            'dining_table': 'masa',
+            'toilet': 'tuvalet',
+            'tv': 'televizyon',
+            'sports_ball': 'top',
+            'skateboard': 'kaykay',
+            'surfboard': 'sörf tahtası',
+            'tennis_racket': 'tenis raketi',
+        }
+
+        # İngilizce için de daha okunabilir adlar (snake_case → normal metin)
+        self.class_names_en = {
+            'traffic_light': 'traffic light',
+            'fire_hydrant': 'fire hydrant',
+            'stop_sign': 'stop sign',
+            'parking_meter': 'parking meter',
+            'potted_plant': 'potted plant',
+            'dining_table': 'dining table',
+            'sports_ball': 'sports ball',
+            'tennis_racket': 'tennis racket',
+        }
+
+    def _get_lang_messages(self) -> Dict[str, str]:
+        """
+        Mevcut dile göre mesaj sözlüğünü döndür.
+
+        Dil desteklenmiyorsa İngilizceye düşer.
+        """
+        return self.messages.get(self.language, self.messages['en'])
+
+    def _get_readable_class_name(self, class_name: str) -> str:
+        """
+        Sınıf adını kullanıcıya okunacak forma çevir.
+        Türkçe'de insan / araba gibi; İngilizce'de traffic light gibi.
+        """
+        if not class_name:
+            return ""
+        if self.language == 'tr':
+            return self.class_names_tr.get(class_name, class_name)
+        # İngilizce
+        return self.class_names_en.get(class_name, class_name.replace('_', ' '))
+
+    def _get_risk_description(self, risk_level: str) -> str:
+        """
+        Risk seviyesini dile göre açıklayıcı metne çevir.
+        """
+        risk_level = risk_level or 'safe'
+        if self.language == 'tr':
+            mapping = {
+                'safe': "güvenli",
+                'low': "düşük riskli",
+                'medium': "orta riskli",
+                'high': "yüksek riskli"
+            }
+        else:
+            mapping = {
+                'safe': "safe",
+                'low': "low risk",
+                'medium': "medium risk",
+                'high': "high risk"
+            }
+        return mapping.get(risk_level, risk_level)
     
     def initialize_tts(self) -> bool:
         """
@@ -340,7 +432,13 @@ class VoiceAlert:
         
         # Create message with distance information (language-aware)
         lang_messages = self.messages.get(self.language, self.messages['en'])
-        base_message = lang_messages.get(class_name, f"{class_name} ahead" if self.language == 'en' else f"Önünüzde {class_name}")
+        readable_name = self._get_readable_class_name(class_name)
+        base_message = lang_messages.get(
+            class_name,
+            f"{readable_name} ahead"
+            if self.language == 'en'
+            else f"Önünüzde {readable_name}"
+        )
         
         # Add detailed distance information to message (language-aware)
         if distance_meters:
@@ -430,8 +528,27 @@ class VoiceAlert:
         if (current_time - self.last_direction_alert) < self.config.DIRECTION_ALERT_INTERVAL:
             return
         
+        lang_messages = self._get_lang_messages()
         message_key = f'turn_{direction}' if direction in ['left', 'right'] else direction
-        message = self.messages.get(message_key, f"{direction} yönüne gidin")
+
+        # İleri gitme gibi özel durumlar için varsayılan mesajlar
+        if message_key in lang_messages:
+            message = lang_messages[message_key]
+        else:
+            if self.language == 'tr':
+                if direction == 'forward':
+                    message = "İleri devam edin"
+                elif direction == 'stop':
+                    message = "Durun"
+                else:
+                    message = f"{direction} yönüne gidin"
+            else:
+                if direction == 'forward':
+                    message = "Go forward"
+                elif direction == 'stop':
+                    message = "Stop"
+                else:
+                    message = f"Go {direction}"
         
         # Kuyruğa ekle (yüksek öncelik)
         self.alert_queue.put({
@@ -441,6 +558,71 @@ class VoiceAlert:
         })
         
         self.last_direction_alert = current_time
+
+    def announce_navigation(self, navigation_info: Dict):
+        """
+        Navigasyon analizine göre kısa sesli özet ver (otomatik, throttled).
+
+        Args:
+            navigation_info: NavigationGuide analiz çıktısı
+        """
+        if not self.is_enabled or not navigation_info:
+            return
+
+        current_time = time.time()
+        interval = getattr(
+            self.config,
+            'NAV_SUMMARY_INTERVAL',
+            getattr(self.config, 'DIRECTION_ALERT_INTERVAL', 8.0),
+        )
+
+        # Navigasyon özetini çok sık tekrar etme
+        if (current_time - self.last_alerts.get('nav_summary', 0)) < interval:
+            return
+
+        direction = navigation_info.get('recommended_direction')
+        risk_level = navigation_info.get('risk_level', 'safe')
+        safe_zones = navigation_info.get('safe_zones', [])
+        total_objects = navigation_info.get('total_objects', 0)
+        center_blocked = navigation_info.get('center_blocked', False)
+
+        risk_desc = self._get_risk_description(risk_level)
+
+        if self.language == 'tr':
+            if direction == 'forward' and risk_level in ['safe', 'low']:
+                message = f"Yol genel olarak {risk_desc}. İleri devam edebilirsiniz."
+            elif direction in ['left', 'right']:
+                yon = "sola" if direction == 'left' else "sağa"
+                message = f"Orta yol kısmen engelli. {yon.capitalize()} dönmeniz daha güvenli."
+            elif direction == 'stop' or risk_level == 'high':
+                message = "Önünüzde yüksek risk var. Lütfen durun ve çevrenizi kontrol edin."
+            else:
+                message = f"Yol {risk_desc}. Dikkatli ilerleyin."
+
+            if total_objects:
+                message += f" Çevrenizde {total_objects} nesne tespit edildi."
+        else:
+            if direction == 'forward' and risk_level in ['safe', 'low']:
+                message = f"The path is {risk_desc}. You can move forward."
+            elif direction in ['left', 'right']:
+                dir_word = "left" if direction == 'left' else "right"
+                message = f"Center path is partially blocked. Turning {dir_word} is safer."
+            elif direction == 'stop' or risk_level == 'high':
+                message = "High risk ahead. Please stop and check your surroundings."
+            else:
+                message = f"The path is {risk_desc}. Proceed with caution."
+
+            if total_objects:
+                message += f" {total_objects} objects detected around you."
+
+        self.alert_queue.put(
+            {
+                'text': message,
+                'priority': 2,
+                'type': 'nav_summary',
+            }
+        )
+        self.last_alerts['nav_summary'] = current_time
     
     def announce_objects(self, detections: List[Dict]):
         """
@@ -458,37 +640,62 @@ class VoiceAlert:
         if (current_time - self.last_alerts.get('general_announce', 0)) < self.config.GENERAL_ANNOUNCE_INTERVAL:
             return
         
+        lang_messages = self._get_lang_messages()
+        
         # Nesne türlerini say
-        object_types = {}
+        object_types: Dict[str, int] = {}
         for detection in detections:
             class_name = detection['class_name']
             object_types[class_name] = object_types.get(class_name, 0) + 1
         
-        # Mesaj oluştur
+        # Mesaj oluştur (dil duyarlı)
         if len(object_types) == 1:
             class_name = list(object_types.keys())[0]
             count = object_types[class_name]
+            readable_name = self._get_readable_class_name(class_name)
             
             if count == 1:
-                message = self.messages.get(class_name, f"Önünüzde {class_name} var")
+                base_message = lang_messages.get(
+                    class_name,
+                    f"{readable_name} ahead"
+                    if self.language == 'en'
+                    else f"Önünüzde {readable_name} var"
+                )
+                message = base_message
             else:
-                message = f"Önünüzde {count} adet {class_name} var"
+                if self.language == 'tr':
+                    message = f"Önünüzde {count} adet {readable_name} var"
+                else:
+                    message = f"There are {count} {readable_name}s ahead"
         
         elif len(object_types) <= 3:
             # Az sayıda nesne türü varsa hepsini söyle
-            object_list = []
+            parts = []
             for class_name, count in object_types.items():
-                if count == 1:
-                    object_list.append(class_name)
+                readable_name = self._get_readable_class_name(class_name)
+                if self.language == 'tr':
+                    if count == 1:
+                        parts.append(readable_name)
+                    else:
+                        parts.append(f"{count} adet {readable_name}")
                 else:
-                    object_list.append(f"{count} {class_name}")
+                    if count == 1:
+                        parts.append(readable_name)
+                    else:
+                        parts.append(f"{count} {readable_name}s")
             
-            message = f"Önünüzde {', '.join(object_list)} var"
+            if self.language == 'tr':
+                message = f"Önünüzde {', '.join(parts)} var"
+            else:
+                message = f"There are {', '.join(parts)} ahead"
         
         else:
             # Çok fazla nesne türü varsa genel mesaj
             total_count = sum(object_types.values())
-            message = f"Önünüzde {total_count} farklı nesne tespit edildi"
+            if self.language == 'tr':
+                message = f"Önünüzde {total_count} farklı nesne tespit edildi"
+            else:
+                message = f"{total_count} different objects detected ahead"
         
         # Kuyruğa ekle (düşük öncelik)
         self.alert_queue.put({
@@ -532,23 +739,32 @@ class VoiceAlert:
         if (current_time - self.last_alerts.get('distance_details', 0)) < 15:
             return
         
-        # Find closest object
+        # En yakın nesneyi bul
         closest_obj = min(detections, key=lambda x: x.get('distance_meters', 999))
         distance = closest_obj.get('distance_meters', 0)
         class_name = closest_obj.get('class_name', 'object')
+        readable_name = self._get_readable_class_name(class_name)
         
         if distance > 0:
             rounded_distance = round(distance * 2) / 2
             
-            # Create detailed distance announcement
-            if distance < 2:
-                message = f"Closest object: {class_name} at {rounded_distance} meters. Very close, be careful."
-            elif distance < 5:
-                message = f"Closest object: {class_name} at {rounded_distance} meters. Moderate distance."
+            # Detaylı mesafe duyurusu (dil duyarlı)
+            if self.language == 'tr':
+                if distance < 2:
+                    message = f"En yakın nesne {readable_name}, {rounded_distance} metre. Çok yakın, dikkatli olun."
+                elif distance < 5:
+                    message = f"En yakın nesne {readable_name}, {rounded_distance} metre. Orta mesafe."
+                else:
+                    message = f"En yakın nesne {readable_name}, {rounded_distance} metre. Güvenli mesafe."
             else:
-                message = f"Closest object: {class_name} at {rounded_distance} meters. Safe distance."
+                if distance < 2:
+                    message = f"Closest object: {readable_name} at {rounded_distance} meters. Very close, be careful."
+                elif distance < 5:
+                    message = f"Closest object: {readable_name} at {rounded_distance} meters. Moderate distance."
+                else:
+                    message = f"Closest object: {readable_name} at {rounded_distance} meters. Safe distance."
             
-            # Add to queue with medium priority
+            # Kuyruğa ekle (orta öncelik)
             self.alert_queue.put({
                 'text': message,
                 'priority': 2,
@@ -567,13 +783,122 @@ class VoiceAlert:
         Args:
             message_key: Mesaj anahtarı
         """
-        message = self.messages.get(message_key, message_key)
+        lang_messages = self._get_lang_messages()
+        message = lang_messages.get(message_key, message_key)
         
         self.alert_queue.put({
             'text': message,
             'priority': 2,
             'type': 'system'
         })
+
+    def speak_environment_summary(
+        self,
+        detections: List[Dict],
+        navigation_info: Optional[Dict] = None,
+    ):
+        """
+        Kullanıcı istediğinde anlık ortam özeti yap.
+
+        Args:
+            detections: Algılanan nesneler
+            navigation_info: Navigasyon analiz bilgisi (opsiyonel)
+        """
+        if not self.is_enabled:
+            return
+
+        total = len(detections) if detections else 0
+
+        closest = None
+        if detections:
+            closest = min(
+                detections,
+                key=lambda d: d.get('distance_meters', 999),
+            )
+
+        cls = closest.get('class_name', 'nesne') if closest else None
+        readable_name = self._get_readable_class_name(cls) if cls else None
+        dist = closest.get('distance_meters', None) if closest else None
+
+        # Navigasyon bilgileri
+        direction = None
+        risk_level = None
+        if navigation_info:
+            direction = navigation_info.get('recommended_direction')
+            risk_level = navigation_info.get('risk_level', 'safe')
+
+        risk_desc = self._get_risk_description(risk_level) if risk_level else None
+
+        if self.language == 'tr':
+            if total == 0:
+                message = "Anlık bilgi. Çevrenizde nesne tespit edilmedi."
+            else:
+                if dist is not None and readable_name:
+                    message = (
+                        f"Anlık bilgi. En yakın nesne {readable_name}, {dist:.1f} metre. "
+                        f"Toplam {total} nesne tespit edildi."
+                    )
+                else:
+                    message = (
+                        f"Anlık bilgi. Önünüzde {total} nesne tespit edildi."
+                    )
+
+            if direction:
+                if direction == 'forward':
+                    yon_mesaj = "Önerilen yön ileri."
+                elif direction == 'left':
+                    yon_mesaj = "Önerilen yön sol."
+                elif direction == 'right':
+                    yon_mesaj = "Önerilen yön sağ."
+                elif direction == 'stop':
+                    yon_mesaj = "Önerilen eylem durmak."
+                else:
+                    yon_mesaj = None
+
+                if yon_mesaj:
+                    message += f" {yon_mesaj}"
+
+            if risk_desc:
+                message += f" Genel yol durumu {risk_desc}."
+        else:
+            if total == 0:
+                message = "Status update. No objects detected around you."
+            else:
+                if dist is not None and readable_name:
+                    message = (
+                        f"Status update. Closest object is {readable_name} at {dist:.1f} meters. "
+                        f"{total} objects detected."
+                    )
+                else:
+                    message = (
+                        f"Status update. {total} objects detected ahead."
+                    )
+
+            if direction:
+                if direction == 'forward':
+                    dir_msg = "Recommended direction is forward."
+                elif direction == 'left':
+                    dir_msg = "Recommended direction is left."
+                elif direction == 'right':
+                    dir_msg = "Recommended direction is right."
+                elif direction == 'stop':
+                    dir_msg = "Recommended action is to stop."
+                else:
+                    dir_msg = None
+
+                if dir_msg:
+                    message += f" {dir_msg}"
+
+            if risk_desc:
+                message += f" Overall path is {risk_desc}."
+
+        self.alert_queue.put(
+            {
+                'text': message,
+                'priority': 2,
+                'type': 'env_summary',
+            }
+        )
     
     def toggle_sound(self):
         """Sesi aç/kapat"""

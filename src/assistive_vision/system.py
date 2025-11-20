@@ -164,6 +164,10 @@ class DisabilityAssistanceSystem:
             if direction:
                 self.voice_alert.give_direction(direction)
         
+        # Genel navigasyon özeti (risk ve önerilen yön)
+        if navigation_info:
+            self.voice_alert.announce_navigation(navigation_info)
+        
         # Genel nesne bildirimleri (throttled)
         self.voice_alert.announce_objects(detections)
     
@@ -251,6 +255,12 @@ class DisabilityAssistanceSystem:
                     # Debug modunu aç/kapat
                     self.config.DEBUG_MODE = not self.config.DEBUG_MODE
                     print(f"Debug modu: {'AÇIK' if self.config.DEBUG_MODE else 'KAPALI'}")
+                elif key == ord('e'):
+                    # Anlık ortam özeti (nesne + navigasyon)
+                    self.voice_alert.speak_environment_summary(
+                        detections,
+                        navigation_info,
+                    )
                 
                 # CPU'yu rahatlatmak için kısa bekleme
                 time.sleep(0.01)

@@ -1,0 +1,18 @@
+
+📊 DETECTION SESSION SUMMARY
+==================================================
+Session ID: 20251115_015042
+Duration: 3:44 (mm:ss)
+Total Frames: 2820
+Total Detections: 388
+Total Alerts: 104
+Unique Objects: 7
+Objects Detected: bicycle, person, bear, couch, stop_sign, horse, car
+Avg Detections/Frame: 0.14
+
+📁 Log Files:
+- Detections: detections_20251115_015042.csv
+- Alerts: alerts_20251115_015042.csv  
+- Session: session_20251115_015042.csv
+==================================================
+        
